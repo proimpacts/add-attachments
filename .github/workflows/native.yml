@@ -1,0 +1,37 @@
+name: native
+
+# manual only, run it from the actions tab when you want ci builds
+on:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    # 22.04 so the .so runs on older glibc too
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo build --release --manifest-path native/Cargo.toml
+      - run: cp native/target/release/libadd_attachments_native.so add-attachments-linux-x86_64.so
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86_64
+          path: add-attachments-linux-x86_64.so
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --target aarch64-apple-darwin --target x86_64-apple-darwin
+      - run: cargo build --release --manifest-path native/Cargo.toml --target aarch64-apple-darwin
+      - run: cargo build --release --manifest-path native/Cargo.toml --target x86_64-apple-darwin
+      # one file for apple silicon and intel
+      - run: >
+          lipo -create
+          native/target/aarch64-apple-darwin/release/libadd_attachments_native.dylib
+          native/target/x86_64-apple-darwin/release/libadd_attachments_native.dylib
+          -output add-attachments-macos.dylib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal
+          path: add-attachments-macos.dylib
